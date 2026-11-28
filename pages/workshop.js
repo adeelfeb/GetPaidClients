@@ -8,7 +8,7 @@ const WORKSHOP_ENROLL_URL = 'https://calendly.com/yspmediafunnel/15min'
 const WORKSHOP_ENROLL_AFTER_SECONDS = 40 * 60
 const WORKSHOP_VIDEO_TITLE = '$ 97 SaaS Webianr'
 const WORKSHOP_VIMEO_SRC =
-  'https://player.vimeo.com/video/1197304141?h=dcbf71b7cc&badge=0&autopause=0&player_id=0&app_id=58479'
+  'https://player.vimeo.com/video/920374266?h=55bccdd3c2&badge=0&autopause=0&player_id=0&app_id=58479'
 
 export default function WorkshopPage() {
   const [isPlayerApiReady, setIsPlayerApiReady] = useState(false)
@@ -21,7 +21,7 @@ export default function WorkshopPage() {
     if (!iframe) return
 
     const currentSrc = iframe.getAttribute('src')
-    if (!currentSrc || !currentSrc.includes('player.vimeo.com/video/1197304141')) {
+    if (!currentSrc || !currentSrc.includes('player.vimeo.com/video/920374266')) {
       iframe.setAttribute('src', WORKSHOP_VIMEO_SRC)
     }
   }, [])
@@ -48,13 +48,9 @@ export default function WorkshopPage() {
     let isMounted = true
 
     player
-      .getVideoTitle()
-      .then((title) => {
+      .ready()
+      .then(() => {
         if (!isMounted) return
-        if (title !== WORKSHOP_VIDEO_TITLE) {
-          setPlayerUnavailable(true)
-          return
-        }
 
         setPlayerUnavailable(false)
         player.on('timeupdate', revealWhenEligible)
