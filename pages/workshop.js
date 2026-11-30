@@ -8,7 +8,7 @@ const WORKSHOP_ENROLL_URL = 'https://calendly.com/yspmediafunnel/15min'
 const WORKSHOP_ENROLL_AFTER_SECONDS = 40 * 60
 const WORKSHOP_VIDEO_TITLE = '$ 97 SaaS Webianr'
 const WORKSHOP_VIMEO_SRC =
-  'https://player.vimeo.com/video/920374266?h=55bccdd3c2&badge=0&autopause=0&player_id=0&app_id=58479'
+  'https://player.vimeo.com/video/1251245200?h=2d65d7f41c&badge=0&autopause=0&player_id=0&app_id=58479'
 
 export default function WorkshopPage() {
   const [isPlayerApiReady, setIsPlayerApiReady] = useState(false)
@@ -21,7 +21,7 @@ export default function WorkshopPage() {
     if (!iframe) return
 
     const currentSrc = iframe.getAttribute('src')
-    if (!currentSrc || !currentSrc.includes('player.vimeo.com/video/920374266')) {
+    if (!currentSrc || !currentSrc.includes('player.vimeo.com/video/1251245200')) {
       iframe.setAttribute('src', WORKSHOP_VIMEO_SRC)
     }
   }, [])
