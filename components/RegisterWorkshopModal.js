@@ -238,6 +238,9 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
       }}
     >
       <div className="gpc-modal-box">
+        <span className="gpc-glow-ring" aria-hidden="true">
+          <span className="gpc-glow-spin" />
+        </span>
         <button
           type="button"
           className="gpc-modal-close"
@@ -384,44 +387,55 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
             radial-gradient(circle at 82% 0%, rgba(250, 204, 21, 0.14), transparent 34%),
             radial-gradient(circle at 8% 100%, rgba(56, 189, 248, 0.1), transparent 36%),
             #0b1524;
-          border: 2px solid rgba(250, 204, 21, 0.45);
+          border: 1px solid rgba(250, 204, 21, 0.22);
           box-shadow:
             0 44px 120px rgba(0, 0, 0, 0.72),
             0 10px 0 rgba(30, 73, 118, 0.55),
-            0 0 0 2px rgba(250, 204, 21, 0.14),
+            0 0 0 1px rgba(250, 204, 21, 0.1),
             inset 0 1px 0 rgba(255, 255, 255, 0.14),
             inset 0 -18px 36px rgba(0, 0, 0, 0.28),
-            0 0 52px rgba(250, 204, 21, 0.22);
-          animation: gpcSlideUp 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+            0 0 42px rgba(250, 204, 21, 0.18);
+          animation:
+            gpcSlideUp 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+            gpcAmbientGlow 3.6s ease-in-out infinite;
         }
 
-        .gpc-modal-box::before {
-          content: '';
+        .gpc-glow-ring {
           position: absolute;
-          inset: -2px;
+          inset: 0;
           border-radius: inherit;
           padding: 2px;
-          background: conic-gradient(
-            from 200deg,
-            rgba(250, 204, 21, 0.08) 0deg,
-            rgba(250, 204, 21, 0.08) 12%,
-            #fff7c2 18%,
-            #facc15 25%,
-            rgba(30, 73, 118, 0.35) 34%,
-            rgba(30, 73, 118, 0.35) 52%,
-            #ffffff 59%,
-            #facc15 67%,
-            rgba(250, 204, 21, 0.08) 78%,
-            rgba(250, 204, 21, 0.08) 100%
-          );
+          pointer-events: none;
+          z-index: 1;
+          overflow: hidden;
           -webkit-mask:
             linear-gradient(#000 0 0) content-box,
             linear-gradient(#000 0 0);
           -webkit-mask-composite: xor;
           mask-composite: exclude;
-          pointer-events: none;
-          filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.7));
-          z-index: 1;
+          filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.45))
+            drop-shadow(0 0 12px rgba(250, 204, 21, 0.28));
+        }
+
+        .gpc-glow-spin {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 160%;
+          aspect-ratio: 1;
+          transform: translate(-50%, -50%);
+          background: conic-gradient(
+            from 0deg,
+            transparent 0deg,
+            transparent 250deg,
+            rgba(56, 189, 248, 0.15) 275deg,
+            rgba(250, 204, 21, 0.55) 300deg,
+            #fff8d1 318deg,
+            #facc15 330deg,
+            rgba(56, 189, 248, 0.7) 342deg,
+            transparent 360deg
+          );
+          animation: gpcBorderTravel 4.2s linear infinite;
         }
 
         .gpc-modal-box::after {
@@ -743,6 +757,44 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
           to {
             opacity: 1;
             transform: translateY(0);
+          }
+        }
+
+        @keyframes gpcBorderTravel {
+          to {
+            transform: translate(-50%, -50%) rotate(360deg);
+          }
+        }
+
+        @keyframes gpcAmbientGlow {
+          0%,
+          100% {
+            box-shadow:
+              0 44px 120px rgba(0, 0, 0, 0.72),
+              0 10px 0 rgba(30, 73, 118, 0.55),
+              0 0 0 1px rgba(250, 204, 21, 0.1),
+              inset 0 1px 0 rgba(255, 255, 255, 0.14),
+              inset 0 -18px 36px rgba(0, 0, 0, 0.28),
+              0 0 36px rgba(250, 204, 21, 0.14);
+          }
+          50% {
+            box-shadow:
+              0 44px 120px rgba(0, 0, 0, 0.72),
+              0 10px 0 rgba(30, 73, 118, 0.55),
+              0 0 0 1px rgba(250, 204, 21, 0.18),
+              inset 0 1px 0 rgba(255, 255, 255, 0.14),
+              inset 0 -18px 36px rgba(0, 0, 0, 0.28),
+              0 0 58px rgba(250, 204, 21, 0.3);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .gpc-glow-spin {
+            animation: none !important;
+          }
+
+          .gpc-modal-box {
+            animation: gpcSlideUp 0.32s cubic-bezier(0.4, 0, 0.2, 1) !important;
           }
         }
 
