@@ -72,12 +72,37 @@ export default function WorkshopResultsPage() {
   const filtered = (entries || []).filter((e) => {
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return [e.name, e.email, e.phone].some((v) => String(v || '').toLowerCase().includes(q));
+    return [
+      e.name,
+      e.email,
+      e.phone,
+      e.situation,
+      e.hoursPerWeek,
+      e.adsBudget,
+      e.currentRevenue,
+      e.desiredRevenue,
+      e.upfrontInvestment,
+      e.background,
+      e.interestReason,
+    ].some((v) => String(v || '').toLowerCase().includes(q));
   });
 
   const downloadExcel = async () => {
     const XLSX = await import('xlsx');
-    const rows = filtered.map((e) => ({ Name: e.name, Email: e.email, Phone: e.phone, Submitted: new Date(e.submittedAt).toISOString() }));
+    const rows = filtered.map((e) => ({
+      Name: e.name,
+      Email: e.email,
+      Phone: e.phone,
+      Situation: e.situation || '',
+      'Hours per week': e.hoursPerWeek || '',
+      'Ads budget': e.adsBudget || '',
+      'Current revenue': e.currentRevenue || '',
+      'Desired revenue': e.desiredRevenue || '',
+      'Upfront investment': e.upfrontInvestment || '',
+      Background: e.background || '',
+      'Interest reason': e.interestReason || '',
+      Submitted: new Date(e.submittedAt).toISOString(),
+    }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Registrations');
@@ -101,14 +126,41 @@ export default function WorkshopResultsPage() {
             <span className="text-sm text-slate-500">{filtered.length} of {entries.length} records</span>
           </div>
           <div className="mt-4 max-h-[520px] overflow-auto rounded-lg border">
-            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-              <thead><tr className="border-b bg-slate-50">
-                <th className="sticky top-0 z-10 bg-slate-50 p-3">Name</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-3">Email</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-3">Phone</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-3">Submitted</th>
-              </tr></thead>
-              <tbody>{filtered.map((entry) => <tr key={`${entry.email}-${entry.submittedAt}`} className="border-b"><td className="p-3">{entry.name}</td><td className="p-3">{entry.email}</td><td className="p-3">{entry.phone}</td><td className="p-3">{new Date(entry.submittedAt).toLocaleString()}</td></tr>)}</tbody>
+            <table className="w-full min-w-[1400px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b bg-slate-50">
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Name</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Email</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Phone</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Situation</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Hours/wk</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Ads budget</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Current rev</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Desired rev</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Invest ready</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Background</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Interest</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 p-3">Submitted</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((entry) => (
+                  <tr key={`${entry.email}-${entry.submittedAt}`} className="border-b align-top">
+                    <td className="p-3 whitespace-nowrap">{entry.name}</td>
+                    <td className="p-3 whitespace-nowrap">{entry.email}</td>
+                    <td className="p-3 whitespace-nowrap">{entry.phone}</td>
+                    <td className="p-3">{entry.situation || '—'}</td>
+                    <td className="p-3">{entry.hoursPerWeek || '—'}</td>
+                    <td className="p-3 max-w-[180px]">{entry.adsBudget || '—'}</td>
+                    <td className="p-3">{entry.currentRevenue || '—'}</td>
+                    <td className="p-3">{entry.desiredRevenue || '—'}</td>
+                    <td className="p-3 max-w-[180px]">{entry.upfrontInvestment || '—'}</td>
+                    <td className="p-3 max-w-[220px]">{entry.background || '—'}</td>
+                    <td className="p-3 max-w-[220px]">{entry.interestReason || '—'}</td>
+                    <td className="p-3 whitespace-nowrap">{new Date(entry.submittedAt).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
             {filtered.length === 0 && <p className="py-6 text-center text-slate-500">No registrations match.</p>}
           </div>

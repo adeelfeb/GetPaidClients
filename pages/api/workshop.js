@@ -8,10 +8,15 @@ import { env } from '../../lib/config';
 import WorkshopRegistration from '../../models/WorkshopRegistration';
 import NotificationRecipient from '../../models/NotificationRecipient';
 
+const trimStr = (value, max = 500) => {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, max);
+};
+
 /**
  * Workshop signup endpoint.
  * POST /api/workshop
- * Body: { "name": "...", "email": "...", "phone": "...", "website"?: "", "openedAt"?: 123 }
+ * Body: { name, email, phone, website?, openedAt?, answers? }
  */
 export default async function handler(req, res) {
   if (await applyCors(req, res)) return;
@@ -21,10 +26,19 @@ export default async function handler(req, res) {
     return jsonError(res, 405, `Method ${req.method} not allowed`);
   }
 
-  const { name, email, phone, website, openedAt } = req.body || {};
-  const nameStr = typeof name === 'string' ? name.trim() : '';
-  const emailStr = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  const phoneStr = typeof phone === 'string' ? phone.trim() : '';
+  const { name, email, phone, website, openedAt, answers = {} } = req.body || {};
+  const nameStr = trimStr(name, 80);
+  const emailStr = trimStr(email, 320).toLowerCase();
+  const phoneStr = trimStr(phone, 20);
+
+  const situation = trimStr(answers.situation, 120);
+  const hoursPerWeek = trimStr(answers.hoursPerWeek, 80);
+  const adsBudget = trimStr(answers.adsBudget, 200);
+  const currentRevenue = trimStr(answers.currentRevenue, 80);
+  const desiredRevenue = trimStr(answers.desiredRevenue, 80);
+  const upfrontInvestment = trimStr(answers.upfrontInvestment, 200);
+  const background = trimStr(answers.background, 2000);
+  const interestReason = trimStr(answers.interestReason, 2000);
 
   if (typeof website === 'string' && website.trim()) {
     logger.warn('Workshop signup rejected by honeypot');
@@ -40,13 +54,23 @@ export default async function handler(req, res) {
     return jsonError(res, 400, 'Name, email, and phone are required');
   }
 
+  if (
+    !situation ||
+    !hoursPerWeek ||
+    !adsBudget ||
+    !currentRevenue ||
+    !desiredRevenue ||
+    !upfrontInvestment ||
+    !background ||
+    !interestReason
+  ) {
+    return jsonError(res, 400, 'Please complete all application questions.');
+  }
+
   if (nameStr.length < 2 || nameStr.length > 80) {
     return jsonError(res, 400, 'Please enter a valid name');
   }
 
-  if (!emailStr) {
-    return jsonError(res, 400, 'Email is required');
-  }
   if (!/.+@.+\..+/.test(emailStr)) {
     return jsonError(res, 400, 'Invalid email format');
   }
@@ -62,66 +86,112 @@ export default async function handler(req, res) {
       return jsonError(res, 503, 'Registration is temporarily unavailable. Please try again shortly.');
     }
 
-    const subject = 'New Workshop Signup';
     const submittedAt = new Date().toISOString();
-    const htmlBody = `
-      <!DOCTYPE html>
-      <html>
-      <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Workshop Signup</title></head>
-      <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="background-color: #f4f4f4; padding: 20px; border-radius: 5px;">
-          <h2 style="color: #333; margin-top: 0;">New Workshop Signup</h2>
-          <p><strong>Name:</strong> ${nameStr}</p>
-          <p><strong>Email:</strong> ${emailStr}</p>
-          <p><strong>Phone:</strong> ${phoneStr}</p>
-          <p><strong>Submitted At:</strong> ${submittedAt}</p>
-          <p style="font-size: 12px; color: #777;">Copy-friendly row: ${nameStr} | ${emailStr} | ${phoneStr} | ${submittedAt}</p>
-        </div>
-      </body>
-      </html>
-    `;
-    const textBody = `New Workshop Signup
+    const answerRows = [
+      ['Current situation', situation],
+      ['Hours per week', hoursPerWeek],
+      ['Ads & software budget', adsBudget],
+      ['Current monthly revenue', currentRevenue],
+      ['Desired monthly revenue', desiredRevenue],
+      ['Upfront investment readiness', upfrontInvestment],
+      ['Background', background],
+      ['Interest reason', interestReason],
+    ];
+
+    const textBody = `New Workshop Intake Submission — GetPaidClients
 
 Name: ${nameStr}
 Email: ${emailStr}
 Phone: ${phoneStr}
 Submitted At: ${submittedAt}
 
+${answerRows.map(([label, value]) => `${label}: ${value}`).join('\n\n')}
+
 Copy-friendly row:
 ${nameStr} | ${emailStr} | ${phoneStr} | ${submittedAt}`;
 
-    await WorkshopRegistration.create({
-      name: nameStr,
-      email: emailStr,
-      phone: phoneStr,
-      submittedAt,
-    });
-
-    const recipientsDocs = await NotificationRecipient.find({ purpose: 'workshop' }).lean();
-    const toList = recipientsDocs.length ? recipientsDocs.map((r) => r.email) : (env.WORKSHOP_NOTIFICATION_EMAIL ? env.WORKSHOP_NOTIFICATION_EMAIL.split(',').map((s) => s.trim()).filter(Boolean) : []);
     const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeHtmlBody = `
       <!DOCTYPE html>
       <html>
       <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Workshop Signup</title></head>
-      <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 640px; margin: 0 auto; padding: 20px;">
         <div style="background-color: #f4f4f4; padding: 20px; border-radius: 5px;">
           <h2 style="color: #333; margin-top: 0;">New Workshop Intake Submission — GetPaidClients</h2>
           <p><strong>Name:</strong> ${esc(nameStr)}</p>
           <p><strong>Email:</strong> ${esc(emailStr)}</p>
           <p><strong>Phone:</strong> ${esc(phoneStr)}</p>
           <p><strong>Submitted At:</strong> ${esc(submittedAt)}</p>
+          <hr style="border: none; border-top: 1px solid #ddd; margin: 16px 0;" />
+          ${answerRows
+            .map(
+              ([label, value]) =>
+                `<p style="margin: 0 0 12px;"><strong>${esc(label)}:</strong><br/>${esc(value)}</p>`
+            )
+            .join('')}
         </div>
       </body>
       </html>
     `;
+
+    await WorkshopRegistration.create({
+      name: nameStr,
+      email: emailStr,
+      phone: phoneStr,
+      situation,
+      hoursPerWeek,
+      adsBudget,
+      currentRevenue,
+      desiredRevenue,
+      upfrontInvestment,
+      background,
+      interestReason,
+      answers: {
+        situation,
+        hoursPerWeek,
+        adsBudget,
+        currentRevenue,
+        desiredRevenue,
+        upfrontInvestment,
+        background,
+        interestReason,
+      },
+      submittedAt,
+    });
+
+    const recipientsDocs = await NotificationRecipient.find({ purpose: 'workshop' }).lean();
+    const toList = recipientsDocs.length
+      ? recipientsDocs.map((r) => r.email)
+      : env.WORKSHOP_NOTIFICATION_EMAIL
+        ? env.WORKSHOP_NOTIFICATION_EMAIL.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
+
     for (const to of toList) {
-      sendEmail({ to, subject: 'New Workshop Intake Submission — GetPaidClients', text: textBody, html: safeHtmlBody })
+      sendEmail({
+        to,
+        subject: 'New Workshop Intake Submission — GetPaidClients',
+        text: textBody,
+        html: safeHtmlBody,
+      })
         .then((r) => {
-          EmailDeliveryLog.create({ to, subject: 'New Workshop Intake Submission — GetPaidClients', success: !!r.success, error: r.error || '', messageId: r.messageId || null }).catch(()=>{});
+          EmailDeliveryLog.create({
+            to,
+            subject: 'New Workshop Intake Submission — GetPaidClients',
+            success: !!r.success,
+            error: r.error || '',
+            messageId: r.messageId || null,
+          }).catch(() => {});
           if (!r.success) logger.warn('Workshop notification failed', { error: r.error });
         })
-        .catch((e) => { EmailDeliveryLog.create({ to, subject: 'New Workshop Intake Submission — GetPaidClients', success: false, error: e?.message || 'Failed' }).catch(()=>{}); logger.warn('Workshop notification failed', { error: e?.message }); });
+        .catch((e) => {
+          EmailDeliveryLog.create({
+            to,
+            subject: 'New Workshop Intake Submission — GetPaidClients',
+            success: false,
+            error: e?.message || 'Failed',
+          }).catch(() => {});
+          logger.warn('Workshop notification failed', { error: e?.message });
+        });
     }
 
     logger.info(`Workshop signup received: ${emailStr} (${phoneStr})`);

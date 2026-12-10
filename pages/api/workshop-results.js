@@ -37,7 +37,9 @@ export default async function handler(req, res) {
 
   const entries = await WorkshopRegistration.find({})
     .sort({ submittedAt: -1 })
-    .select('name email phone submittedAt createdAt -_id')
+    .select(
+      'name email phone situation hoursPerWeek adsBudget currentRevenue desiredRevenue upfrontInvestment background interestReason answers submittedAt createdAt -_id'
+    )
     .lean();
   return jsonSuccess(res, 200, 'Workshop registrations', entries);
 }
