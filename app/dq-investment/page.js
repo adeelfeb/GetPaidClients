@@ -2,7 +2,6 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 
 const SETUP_STEPS = [
   {
@@ -24,10 +23,9 @@ const SETUP_STEPS = [
 ]
 
 export default function DqInvestmentPage() {
-  const router = useRouter()
-
   const goBackToForm = () => {
-    router.push('/?resume=register')
+    // Hard navigation is more reliable on low-resource deploys than soft client routing.
+    window.location.assign('/?resume=register')
   }
 
   return (

@@ -3,14 +3,12 @@
 import { useMemo, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 
 function formatInr(value) {
   return `₹${Math.round(value).toLocaleString('en-IN')}`
 }
 
 export default function DqAdBudgetPage() {
-  const router = useRouter()
   const [dailyBudget, setDailyBudget] = useState(1500)
   const [costPerClient, setCostPerClient] = useState(1000)
   const [starterOffer, setStarterOffer] = useState(1999)
@@ -29,7 +27,8 @@ export default function DqAdBudgetPage() {
   }, [dailyBudget, costPerClient, starterOffer, upgradeRate, retainerPrice])
 
   const goBackToForm = () => {
-    router.push('/?resume=register')
+    // Hard navigation is more reliable on low-resource deploys than soft client routing.
+    window.location.assign('/?resume=register')
   }
 
   return (

@@ -159,43 +159,54 @@ ${nameStr} | ${emailStr} | ${phoneStr} | ${submittedAt}`;
       submittedAt,
     });
 
-    const recipientsDocs = await NotificationRecipient.find({ purpose: 'workshop' }).lean();
-    const toList = recipientsDocs.length
-      ? recipientsDocs.map((r) => r.email)
-      : env.WORKSHOP_NOTIFICATION_EMAIL
-        ? env.WORKSHOP_NOTIFICATION_EMAIL.split(',').map((s) => s.trim()).filter(Boolean)
-        : [];
-
-    for (const to of toList) {
-      sendEmail({
-        to,
-        subject: 'New Workshop Intake Submission — GetPaidClients',
-        text: textBody,
-        html: safeHtmlBody,
-      })
-        .then((r) => {
-          EmailDeliveryLog.create({
-            to,
-            subject: 'New Workshop Intake Submission — GetPaidClients',
-            success: !!r.success,
-            error: r.error || '',
-            messageId: r.messageId || null,
-          }).catch(() => {});
-          if (!r.success) logger.warn('Workshop notification failed', { error: r.error });
-        })
-        .catch((e) => {
-          EmailDeliveryLog.create({
-            to,
-            subject: 'New Workshop Intake Submission — GetPaidClients',
-            success: false,
-            error: e?.message || 'Failed',
-          }).catch(() => {});
-          logger.warn('Workshop notification failed', { error: e?.message });
-        });
-    }
-
+    // Respond immediately; send notification emails in the background.
     logger.info(`Workshop signup received: ${emailStr} (${phoneStr})`);
-    return jsonSuccess(res, 200, "You're on the list! We'll be in touch soon.");
+    const successResponse = jsonSuccess(res, 200, "You're on the list! We'll be in touch soon.");
+
+    void (async () => {
+      try {
+        const recipientsDocs = await NotificationRecipient.find({ purpose: 'workshop' }).lean();
+        const toList = recipientsDocs.length
+          ? recipientsDocs.map((r) => r.email)
+          : env.WORKSHOP_NOTIFICATION_EMAIL
+            ? env.WORKSHOP_NOTIFICATION_EMAIL.split(',').map((s) => s.trim()).filter(Boolean)
+            : [];
+
+        await Promise.all(
+          toList.map((to) =>
+            sendEmail({
+              to,
+              subject: 'New Workshop Intake Submission — GetPaidClients',
+              text: textBody,
+              html: safeHtmlBody,
+            })
+              .then((r) => {
+                EmailDeliveryLog.create({
+                  to,
+                  subject: 'New Workshop Intake Submission — GetPaidClients',
+                  success: !!r.success,
+                  error: r.error || '',
+                  messageId: r.messageId || null,
+                }).catch(() => {});
+                if (!r.success) logger.warn('Workshop notification failed', { error: r.error });
+              })
+              .catch((e) => {
+                EmailDeliveryLog.create({
+                  to,
+                  subject: 'New Workshop Intake Submission — GetPaidClients',
+                  success: false,
+                  error: e?.message || 'Failed',
+                }).catch(() => {});
+                logger.warn('Workshop notification failed', { error: e?.message });
+              })
+          )
+        );
+      } catch (notifyError) {
+        logger.warn('Workshop notification fan-out failed', { error: notifyError?.message });
+      }
+    })();
+
+    return successResponse;
   } catch (error) {
     logger.error('Workshop signup failed:', error.message);
     return jsonError(res, 500, 'Something went wrong. Please try again later.', { error: error.message });

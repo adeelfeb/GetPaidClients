@@ -12,8 +12,6 @@ import { clearWorkshopDraft } from '../lib/workshopDraft'
 
 const fadeUp = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } }
 const stagger = (delay = 0) => ({ ...fadeUp, transition: { duration: 0.5, delay } })
-const enrolHref = '/workshop'
-
 /** Unsplash — free to use under Unsplash License (https://unsplash.com/license) */
 const FOUNDATION_IMAGES = {
   internationalClients:
@@ -76,9 +74,7 @@ export default function Home() {
 
     clearWorkshopDraft()
     setResumeFromDraft(false)
-    setRegisterOpen(false)
-    router.push(enrolHref)
-  }, [router])
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined

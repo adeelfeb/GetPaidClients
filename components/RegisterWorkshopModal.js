@@ -8,11 +8,18 @@ const TOTAL_STEPS = 11
 
 const DQ_REDIRECTS = {
   adsBudget: {
-    'No i dont have the financials': '/dq-adbudget',
+    'No i dont have the financials': '/dq-investment',
   },
   upfrontInvestment: {
-    'No, I dont have the funds to invest in My Business.': '/dq-investment',
+    'No, I dont have the funds to invest in My Business.': '/dq-adbudget',
   },
+}
+
+const WORKSHOP_HREF = '/workshop'
+
+function navigateHard(href) {
+  if (typeof window === 'undefined') return
+  window.location.assign(href)
 }
 
 const STEPS = [
@@ -131,17 +138,20 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
   const [openedAt, setOpenedAt] = useState(() => Date.now())
   const [website, setWebsite] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [loadingState, setLoadingState] = useState(null)
   const [submitError, setSubmitError] = useState('')
   const [fieldError, setFieldError] = useState('')
   const [entering, setEntering] = useState(true)
   const advanceTimerRef = useRef(null)
   const inputRef = useRef(null)
   const resumeHandledRef = useRef(false)
+  const navigatingRef = useRef(false)
 
   const step = STEPS[stepIndex]
   const progress = ((stepIndex + 1) / TOTAL_STEPS) * 100
   const currentValue = answers[step.id] || ''
   const canContinue = useMemo(() => isAnswerValid(step, currentValue), [step, currentValue])
+  const isBusy = isSubmitting || Boolean(loadingState)
 
   const resetForm = useCallback(() => {
     setStepIndex(0)
@@ -149,8 +159,10 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
     setWebsite('')
     setSubmitError('')
     setFieldError('')
+    setLoadingState(null)
     setOpenedAt(Date.now())
     setEntering(true)
+    navigatingRef.current = false
   }, [])
 
   const restoreFromDraft = useCallback(() => {
@@ -195,23 +207,45 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
   useEffect(() => {
     if (!isOpen) return undefined
     const onKey = (e) => {
-      if (e.key === 'Escape' && onClose && !isSubmitting) onClose()
+      if (e.key === 'Escape' && onClose && !isBusy) onClose()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [isOpen, onClose, isSubmitting])
+  }, [isOpen, onClose, isBusy])
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen || typeof window === 'undefined') return undefined
+    try {
+      router.prefetch('/dq-adbudget')
+      router.prefetch('/dq-investment')
+    } catch {
+      /* ignore */
+    }
+    const links = ['/dq-adbudget', '/dq-investment', WORKSHOP_HREF].map((href) => {
+      const link = document.createElement('link')
+      link.rel = 'prefetch'
+      link.href = href
+      link.as = 'document'
+      document.head.appendChild(link)
+      return link
+    })
+    return () => {
+      links.forEach((link) => link.remove())
+    }
+  }, [isOpen, router])
+
+  useEffect(() => {
+    if (!isOpen || loadingState) return
     setEntering(true)
     const t = window.setTimeout(() => setEntering(false), 220)
     if (step.type !== 'choice') {
       window.setTimeout(() => inputRef.current?.focus?.(), 80)
     }
     return () => window.clearTimeout(t)
-  }, [stepIndex, isOpen, step.type])
+  }, [stepIndex, isOpen, step.type, loadingState])
 
   const goNext = useCallback(async () => {
+    if (navigatingRef.current || isBusy) return
     setFieldError('')
     setSubmitError('')
     if (!isAnswerValid(step, answers[step.id])) {
@@ -224,7 +258,12 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
       return
     }
 
+    navigatingRef.current = true
     setIsSubmitting(true)
+    setLoadingState({
+      title: 'Submitting your application',
+      detail: 'Saving your answers and opening the workshop…',
+    })
     try {
       await onSubmit({
         name: answers.name.trim(),
@@ -244,31 +283,42 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
         },
       })
       clearWorkshopDraft()
-      resetForm()
+      setLoadingState({
+        title: 'Almost there',
+        detail: 'Redirecting you to the workshop now…',
+      })
+      navigateHard(WORKSHOP_HREF)
     } catch (error) {
+      navigatingRef.current = false
+      setLoadingState(null)
       setSubmitError(error.message || 'Something went wrong. Please try again.')
-    } finally {
       setIsSubmitting(false)
     }
-  }, [answers, onSubmit, openedAt, resetForm, step, stepIndex, website])
+  }, [answers, isBusy, onSubmit, openedAt, step, stepIndex, website])
 
   const selectOption = (option) => {
-    if (isSubmitting) return
+    if (isBusy || navigatingRef.current) return
     const fromStep = stepIndex
     const dqPath = DQ_REDIRECTS[step.id]?.[option]
     setFieldError('')
 
     if (dqPath) {
       if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current)
+      navigatingRef.current = true
+      setAnswers((prev) => ({ ...prev, [step.id]: option }))
       const draftAnswers = { ...answers, [step.id]: '' }
-      setAnswers(draftAnswers)
       saveWorkshopDraft({
         stepIndex: fromStep,
         answers: draftAnswers,
         openedAt,
       })
-      if (typeof onClose === 'function') onClose()
-      router.push(dqPath)
+      setLoadingState({
+        title: 'One moment',
+        detail: 'Loading the next page with important details…',
+      })
+      window.setTimeout(() => {
+        navigateHard(dqPath)
+      }, 180)
       return
     }
 
@@ -293,10 +343,10 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
       aria-modal="true"
       aria-labelledby="gpc-register-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget && onClose && !isSubmitting) onClose()
+        if (e.target === e.currentTarget && onClose && !isBusy) onClose()
       }}
     >
-      <div className="gpc-modal-box">
+      <div className={`gpc-modal-box${loadingState ? ' is-loading' : ''}`}>
         <span className="gpc-glow-ring" aria-hidden="true">
           <span className="gpc-glow-spin" />
         </span>
@@ -305,10 +355,21 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
           className="gpc-modal-close"
           onClick={onClose}
           aria-label="Close form"
-          disabled={isSubmitting}
+          disabled={isBusy}
         >
           ×
         </button>
+
+        {loadingState ? (
+          <div className="gpc-loading-panel" role="status" aria-live="polite">
+            <div className="gpc-loading-spinner" aria-hidden="true" />
+            <p className="gpc-loading-title">{loadingState.title}</p>
+            <p className="gpc-loading-detail">{loadingState.detail}</p>
+            <div className="gpc-loading-bar" aria-hidden="true">
+              <span />
+            </div>
+          </div>
+        ) : null}
 
         <div className="gpc-modal-header">
           <h3 id="gpc-register-title">Register for the Workshop</h3>
@@ -353,7 +414,7 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
                       aria-checked={selected}
                       className={`gpc-option${selected ? ' is-selected' : ''}`}
                       onClick={() => selectOption(option)}
-                      disabled={isSubmitting}
+                      disabled={isBusy}
                     >
                       <span className="gpc-option-index">{idx + 1}</span>
                       <span className="gpc-option-label">{option}</span>
@@ -377,7 +438,7 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
                     }}
                     required
                     rows={5}
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                     placeholder={step.placeholder}
                     className="gpc-input gpc-textarea"
                   />
@@ -392,7 +453,7 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
                       setFieldError('')
                     }}
                     required
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                     placeholder={step.placeholder}
                     autoComplete={step.autoComplete}
                     className="gpc-input"
@@ -402,10 +463,10 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
                 <button
                   type="submit"
                   className="gpc-continue"
-                  disabled={isSubmitting || !canContinue}
+                  disabled={isBusy || !canContinue}
                 >
-                  {isSubmitting
-                    ? 'Submitting…'
+                  {isBusy
+                    ? 'Please wait…'
                     : stepIndex === TOTAL_STEPS - 1
                       ? 'Submit Application'
                       : 'Continue →'}
@@ -509,11 +570,77 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
           z-index: 1;
         }
 
+        .gpc-modal-box.is-loading .gpc-native-form,
+        .gpc-modal-box.is-loading .gpc-modal-header,
+        .gpc-modal-box.is-loading .gpc-form-progress {
+          opacity: 0.18;
+          pointer-events: none;
+          filter: blur(1px);
+        }
+
+        .gpc-loading-panel {
+          position: absolute;
+          inset: 0;
+          z-index: 5;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          padding: 2rem 1.5rem;
+          text-align: center;
+          background: rgba(8, 18, 32, 0.72);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+        }
+
+        .gpc-loading-spinner {
+          width: 46px;
+          height: 46px;
+          border-radius: 999px;
+          border: 3px solid rgba(250, 204, 21, 0.2);
+          border-top-color: #facc15;
+          animation: gpcSpinLoader 0.75s linear infinite;
+        }
+
+        .gpc-loading-title {
+          margin: 0.35rem 0 0;
+          color: #fff;
+          font-size: 1.15rem;
+          font-weight: 700;
+        }
+
+        .gpc-loading-detail {
+          margin: 0;
+          max-width: 18rem;
+          color: rgba(226, 232, 240, 0.75);
+          font-size: 0.92rem;
+          line-height: 1.45;
+        }
+
+        .gpc-loading-bar {
+          margin-top: 0.55rem;
+          width: min(220px, 70%);
+          height: 4px;
+          overflow: hidden;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.12);
+        }
+
+        .gpc-loading-bar span {
+          display: block;
+          width: 40%;
+          height: 100%;
+          border-radius: inherit;
+          background: linear-gradient(90deg, #facc15, #fde68a, #38bdf8);
+          animation: gpcLoadingSweep 1.1s ease-in-out infinite;
+        }
+
         .gpc-modal-close {
           position: absolute;
           top: 1rem;
           right: 1rem;
-          z-index: 3;
+          z-index: 6;
           width: 42px;
           height: 42px;
           border-radius: 999px;
@@ -526,9 +653,14 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
           transition: background 0.2s ease, transform 0.15s ease;
         }
 
-        .gpc-modal-close:hover {
+        .gpc-modal-close:hover:not(:disabled) {
           background: rgba(250, 204, 21, 0.15);
           transform: scale(1.04);
+        }
+
+        .gpc-modal-close:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
         }
 
         .gpc-modal-header {
@@ -822,6 +954,21 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
         @keyframes gpcBorderTravel {
           to {
             transform: translate(-50%, -50%) rotate(360deg);
+          }
+        }
+
+        @keyframes gpcSpinLoader {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+
+        @keyframes gpcLoadingSweep {
+          0% {
+            transform: translateX(-120%);
+          }
+          100% {
+            transform: translateX(320%);
           }
         }
 
