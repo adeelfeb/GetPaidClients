@@ -1,7 +1,12 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import DqRedirectOverlay from '../../components/DqRedirectOverlay'
+
+const RESUME_HREF = '/?resume=register'
 
 const SETUP_STEPS = [
   {
@@ -23,13 +28,54 @@ const SETUP_STEPS = [
 ]
 
 export default function DqInvestmentPage() {
+  const router = useRouter()
+  const [redirecting, setRedirecting] = useState(false)
+  const redirectingRef = useRef(false)
+
+  useEffect(() => {
+    try {
+      router.prefetch('/')
+    } catch {
+      /* ignore */
+    }
+    const link = document.createElement('link')
+    link.rel = 'prefetch'
+    link.href = RESUME_HREF
+    link.as = 'document'
+    document.head.appendChild(link)
+    return () => link.remove()
+  }, [router])
+
   const goBackToForm = () => {
-    // Hard navigation is more reliable on low-resource deploys than soft client routing.
-    window.location.assign('/?resume=register')
+    if (redirectingRef.current) return
+    redirectingRef.current = true
+    setRedirecting(true)
+    try {
+      sessionStorage.setItem('gpc-workshop-resume-pending', '1')
+    } catch {
+      /* ignore */
+    }
+    try {
+      router.push(RESUME_HREF)
+    } catch {
+      window.location.assign(RESUME_HREF)
+      return
+    }
+    window.setTimeout(() => {
+      if (document.visibilityState === 'visible') {
+        window.location.assign(RESUME_HREF)
+      }
+    }, 2500)
   }
 
   return (
     <main className="min-h-screen bg-[#e8f1f8] text-slate-900">
+      <DqRedirectOverlay
+        open={redirecting}
+        title="Taking you back"
+        detail="Reopening your workshop application so you can update your answer…"
+        tone="dark"
+      />
       <div className="grid min-h-screen lg:grid-cols-2">
         <section className="relative overflow-hidden bg-[#0f2d4a] px-6 py-10 text-white sm:px-10 sm:py-14 lg:px-12 lg:py-16">
           <div
@@ -153,9 +199,10 @@ export default function DqInvestmentPage() {
               <button
                 type="button"
                 onClick={goBackToForm}
-                className="inline-flex w-full items-center justify-center rounded-full border-2 border-black bg-yellow-400 px-7 py-3.5 text-sm font-bold uppercase tracking-wide text-slate-900 shadow-md transition hover:bg-yellow-300 sm:w-auto"
+                disabled={redirecting}
+                className="inline-flex w-full items-center justify-center rounded-full border-2 border-black bg-yellow-400 px-7 py-3.5 text-sm font-bold uppercase tracking-wide text-slate-900 shadow-md transition hover:bg-yellow-300 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
               >
-                I can invest — go back
+                {redirecting ? 'Redirecting…' : 'I can invest — go back'}
               </button>
             </div>
           </div>

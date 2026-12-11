@@ -1,19 +1,40 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import DqRedirectOverlay from '../../components/DqRedirectOverlay'
+
+const RESUME_HREF = '/?resume=register'
 
 function formatInr(value) {
   return `₹${Math.round(value).toLocaleString('en-IN')}`
 }
 
 export default function DqAdBudgetPage() {
+  const router = useRouter()
+  const [redirecting, setRedirecting] = useState(false)
+  const redirectingRef = useRef(false)
   const [dailyBudget, setDailyBudget] = useState(1500)
   const [costPerClient, setCostPerClient] = useState(1000)
   const [starterOffer, setStarterOffer] = useState(1999)
   const [upgradeRate, setUpgradeRate] = useState(10)
   const [retainerPrice, setRetainerPrice] = useState(50000)
+
+  useEffect(() => {
+    try {
+      router.prefetch('/')
+    } catch {
+      /* ignore */
+    }
+    const link = document.createElement('link')
+    link.rel = 'prefetch'
+    link.href = RESUME_HREF
+    link.as = 'document'
+    document.head.appendChild(link)
+    return () => link.remove()
+  }, [router])
 
   const math = useMemo(() => {
     const monthlyAdSpend = dailyBudget * 30
@@ -27,12 +48,35 @@ export default function DqAdBudgetPage() {
   }, [dailyBudget, costPerClient, starterOffer, upgradeRate, retainerPrice])
 
   const goBackToForm = () => {
-    // Hard navigation is more reliable on low-resource deploys than soft client routing.
-    window.location.assign('/?resume=register')
+    if (redirectingRef.current) return
+    redirectingRef.current = true
+    setRedirecting(true)
+    try {
+      sessionStorage.setItem('gpc-workshop-resume-pending', '1')
+    } catch {
+      /* ignore */
+    }
+    // Soft nav first (faster). Fallback to hard assign if it stalls.
+    try {
+      router.push(RESUME_HREF)
+    } catch {
+      window.location.assign(RESUME_HREF)
+      return
+    }
+    window.setTimeout(() => {
+      if (document.visibilityState === 'visible') {
+        window.location.assign(RESUME_HREF)
+      }
+    }, 2500)
   }
 
   return (
     <main className="min-h-screen bg-[#e8f1f8] text-slate-900">
+      <DqRedirectOverlay
+        open={redirecting}
+        title="Taking you back"
+        detail="Reopening your workshop application so you can update your answer…"
+      />
       <div
         className="pointer-events-none fixed inset-0 opacity-70"
         style={{
@@ -191,9 +235,10 @@ export default function DqAdBudgetPage() {
           <button
             type="button"
             onClick={goBackToForm}
-            className="inline-flex items-center justify-center rounded-full border-2 border-black bg-yellow-400 px-7 py-3 text-sm font-bold uppercase tracking-wide text-slate-900 shadow-md transition hover:bg-yellow-300"
+            disabled={redirecting}
+            className="inline-flex items-center justify-center rounded-full border-2 border-black bg-yellow-400 px-7 py-3 text-sm font-bold uppercase tracking-wide text-slate-900 shadow-md transition hover:bg-yellow-300 disabled:cursor-wait disabled:opacity-70"
           >
-            I can invest — go back
+            {redirecting ? 'Redirecting…' : 'I can invest — go back'}
           </button>
         </div>
       </div>

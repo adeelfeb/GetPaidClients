@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Footer from '../components/designndev/Footer'
 import RegisterWorkshopModal from '../components/RegisterWorkshopModal'
+import DqRedirectOverlay from '../components/DqRedirectOverlay'
 import { safeParseJsonResponse } from '../utils/safeJsonResponse'
 import { clearWorkshopDraft } from '../lib/workshopDraft'
 
@@ -35,15 +36,18 @@ const ctaCard =
   'mt-6 inline-flex items-center justify-center px-6 py-3.5 sm:px-8 sm:py-4 text-base sm:text-lg font-bold text-slate-900 bg-yellow-400 hover:bg-yellow-300 border-2 border-black rounded-xl transition-colors w-full md:w-fit md:mx-0 mx-auto'
 
 const SESSION_AUTO_POPUP = 'gpc-workshop-register-auto'
+const RESUME_PENDING_KEY = 'gpc-workshop-resume-pending'
 const FB_LEAD_GUARD_KEY = 'gpc_fb_lead_1707671407083892'
 
 export default function Home() {
   const router = useRouter()
   const [registerOpen, setRegisterOpen] = useState(false)
   const [resumeFromDraft, setResumeFromDraft] = useState(false)
+  const [resumeLoading, setResumeLoading] = useState(false)
 
   const openRegister = useCallback(() => {
     setResumeFromDraft(false)
+    setResumeLoading(false)
     setRegisterOpen(true)
   }, [])
 
@@ -74,22 +78,32 @@ export default function Home() {
 
     clearWorkshopDraft()
     setResumeFromDraft(false)
+    setResumeLoading(false)
   }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
 
     let resume = false
+    let pending = false
     try {
       resume = new URLSearchParams(window.location.search).get('resume') === 'register'
+      pending = sessionStorage.getItem(RESUME_PENDING_KEY) === '1'
     } catch {
       resume = false
+      pending = false
     }
 
-    if (resume) {
+    if (resume || pending) {
+      setResumeLoading(true)
       setResumeFromDraft(true)
       setRegisterOpen(true)
-      router.replace('/', { scroll: false })
+      try {
+        sessionStorage.removeItem(RESUME_PENDING_KEY)
+      } catch {
+        /* ignore */
+      }
+      if (resume) router.replace('/', { scroll: false })
       return undefined
     }
 
@@ -111,13 +125,25 @@ export default function Home() {
     }
   }, [router])
 
+  useEffect(() => {
+    if (!registerOpen || !resumeLoading) return undefined
+    const t = window.setTimeout(() => setResumeLoading(false), 450)
+    return () => window.clearTimeout(t)
+  }, [registerOpen, resumeLoading])
+
   return (
     <main className="min-h-screen bg-white">
+      <DqRedirectOverlay
+        open={resumeLoading}
+        title="Opening your application"
+        detail="Restoring your answers so you can continue…"
+      />
       <RegisterWorkshopModal
         isOpen={registerOpen}
         onClose={() => {
           setRegisterOpen(false)
           setResumeFromDraft(false)
+          setResumeLoading(false)
         }}
         onSubmit={handleRegisterSubmit}
         resumeFromDraft={resumeFromDraft}
