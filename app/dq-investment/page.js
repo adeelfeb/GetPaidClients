@@ -31,6 +31,14 @@ export default function DqInvestmentPage() {
   const router = useRouter()
   const [redirecting, setRedirecting] = useState(false)
   const redirectingRef = useRef(false)
+  const fallbackTimerRef = useRef(null)
+
+  useEffect(
+    () => () => {
+      if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current)
+    },
+    [],
+  )
 
   useEffect(() => {
     try {
@@ -62,7 +70,7 @@ export default function DqInvestmentPage() {
       return
     }
     // Only hard-fallback if soft navigation clearly stalled.
-    window.setTimeout(() => {
+    fallbackTimerRef.current = window.setTimeout(() => {
       if (document.visibilityState === 'visible' && redirectingRef.current) {
         window.location.assign(RESUME_HREF)
       }

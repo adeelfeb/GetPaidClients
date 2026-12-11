@@ -16,11 +16,19 @@ export default function DqAdBudgetPage() {
   const router = useRouter()
   const [redirecting, setRedirecting] = useState(false)
   const redirectingRef = useRef(false)
+  const fallbackTimerRef = useRef(null)
   const [dailyBudget, setDailyBudget] = useState(1500)
   const [costPerClient, setCostPerClient] = useState(1000)
   const [starterOffer, setStarterOffer] = useState(1999)
   const [upgradeRate, setUpgradeRate] = useState(10)
   const [retainerPrice, setRetainerPrice] = useState(50000)
+
+  useEffect(
+    () => () => {
+      if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current)
+    },
+    [],
+  )
 
   useEffect(() => {
     try {
@@ -64,7 +72,7 @@ export default function DqAdBudgetPage() {
       return
     }
     // Only hard-fallback if soft navigation clearly stalled.
-    window.setTimeout(() => {
+    fallbackTimerRef.current = window.setTimeout(() => {
       if (document.visibilityState === 'visible' && redirectingRef.current) {
         window.location.assign(RESUME_HREF)
       }
