@@ -1,8 +1,19 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { clearWorkshopDraft, loadWorkshopDraft, saveWorkshopDraft } from '../lib/workshopDraft'
 
 const TOTAL_STEPS = 11
+
+const DQ_REDIRECTS = {
+  adsBudget: {
+    'No i dont have the financials': '/dq-adbudget',
+  },
+  upfrontInvestment: {
+    'No, I dont have the funds to invest in My Business.': '/dq-investment',
+  },
+}
 
 const STEPS = [
   {
@@ -113,7 +124,8 @@ function isAnswerValid(step, value) {
   return trimmed.length >= 2
 }
 
-export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
+export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resumeFromDraft = false }) {
+  const router = useRouter()
   const [stepIndex, setStepIndex] = useState(0)
   const [answers, setAnswers] = useState(EMPTY_ANSWERS)
   const [openedAt, setOpenedAt] = useState(() => Date.now())
@@ -124,6 +136,7 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
   const [entering, setEntering] = useState(true)
   const advanceTimerRef = useRef(null)
   const inputRef = useRef(null)
+  const resumeHandledRef = useRef(false)
 
   const step = STEPS[stepIndex]
   const progress = ((stepIndex + 1) / TOTAL_STEPS) * 100
@@ -140,15 +153,44 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
     setEntering(true)
   }, [])
 
+  const restoreFromDraft = useCallback(() => {
+    const draft = loadWorkshopDraft()
+    if (!draft || typeof draft.stepIndex !== 'number') {
+      resetForm()
+      return false
+    }
+    const nextAnswers = { ...EMPTY_ANSWERS, ...(draft.answers || {}) }
+    const safeIndex = Math.min(Math.max(0, draft.stepIndex), TOTAL_STEPS - 1)
+    setStepIndex(safeIndex)
+    setAnswers(nextAnswers)
+    setWebsite('')
+    setSubmitError('')
+    setFieldError('')
+    setOpenedAt(Number.isFinite(Number(draft.openedAt)) ? Number(draft.openedAt) : Date.now())
+    setEntering(true)
+    return true
+  }, [resetForm])
+
   useEffect(() => {
-    if (!isOpen) return undefined
-    resetForm()
+    if (!isOpen) {
+      resumeHandledRef.current = false
+      return undefined
+    }
+
+    if (resumeFromDraft && !resumeHandledRef.current) {
+      resumeHandledRef.current = true
+      restoreFromDraft()
+    } else if (!resumeFromDraft && !resumeHandledRef.current) {
+      resumeHandledRef.current = true
+      resetForm()
+    }
+
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = ''
       if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current)
     }
-  }, [isOpen, resetForm])
+  }, [isOpen, resumeFromDraft, resetForm, restoreFromDraft])
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -201,6 +243,7 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
           interestReason: answers.interestReason.trim(),
         },
       })
+      clearWorkshopDraft()
       resetForm()
     } catch (error) {
       setSubmitError(error.message || 'Something went wrong. Please try again.')
@@ -212,8 +255,24 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit }) {
   const selectOption = (option) => {
     if (isSubmitting) return
     const fromStep = stepIndex
-    setAnswers((prev) => ({ ...prev, [step.id]: option }))
+    const dqPath = DQ_REDIRECTS[step.id]?.[option]
     setFieldError('')
+
+    if (dqPath) {
+      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current)
+      const draftAnswers = { ...answers, [step.id]: '' }
+      setAnswers(draftAnswers)
+      saveWorkshopDraft({
+        stepIndex: fromStep,
+        answers: draftAnswers,
+        openedAt,
+      })
+      if (typeof onClose === 'function') onClose()
+      router.push(dqPath)
+      return
+    }
+
+    setAnswers((prev) => ({ ...prev, [step.id]: option }))
     if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current)
     advanceTimerRef.current = window.setTimeout(() => {
       setStepIndex((i) => (i === fromStep ? Math.min(i + 1, TOTAL_STEPS - 1) : i))

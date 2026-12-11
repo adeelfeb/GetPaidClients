@@ -8,6 +8,7 @@ import { motion } from 'framer-motion'
 import Footer from '../components/designndev/Footer'
 import RegisterWorkshopModal from '../components/RegisterWorkshopModal'
 import { safeParseJsonResponse } from '../utils/safeJsonResponse'
+import { clearWorkshopDraft } from '../lib/workshopDraft'
 
 const fadeUp = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } }
 const stagger = (delay = 0) => ({ ...fadeUp, transition: { duration: 0.5, delay } })
@@ -41,8 +42,12 @@ const FB_LEAD_GUARD_KEY = 'gpc_fb_lead_1707671407083892'
 export default function Home() {
   const router = useRouter()
   const [registerOpen, setRegisterOpen] = useState(false)
+  const [resumeFromDraft, setResumeFromDraft] = useState(false)
 
-  const openRegister = useCallback(() => setRegisterOpen(true), [])
+  const openRegister = useCallback(() => {
+    setResumeFromDraft(false)
+    setRegisterOpen(true)
+  }, [])
 
   const handleRegisterSubmit = useCallback(async (formData) => {
     const response = await fetch('/api/workshop', {
@@ -69,12 +74,29 @@ export default function Home() {
       }
     }
 
+    clearWorkshopDraft()
+    setResumeFromDraft(false)
     setRegisterOpen(false)
     router.push(enrolHref)
   }, [router])
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
+
+    let resume = false
+    try {
+      resume = new URLSearchParams(window.location.search).get('resume') === 'register'
+    } catch {
+      resume = false
+    }
+
+    if (resume) {
+      setResumeFromDraft(true)
+      setRegisterOpen(true)
+      router.replace('/', { scroll: false })
+      return undefined
+    }
+
     let cancelled = false
     const t = window.setTimeout(() => {
       if (cancelled) return
@@ -84,20 +106,25 @@ export default function Home() {
       } catch {
         /* ignore */
       }
+      setResumeFromDraft(false)
       setRegisterOpen(true)
     }, 4500)
     return () => {
       cancelled = true
       window.clearTimeout(t)
     }
-  }, [])
+  }, [router])
 
   return (
     <main className="min-h-screen bg-white">
       <RegisterWorkshopModal
         isOpen={registerOpen}
-        onClose={() => setRegisterOpen(false)}
+        onClose={() => {
+          setRegisterOpen(false)
+          setResumeFromDraft(false)
+        }}
         onSubmit={handleRegisterSubmit}
+        resumeFromDraft={resumeFromDraft}
       />
 
       <section className="relative min-h-0 flex flex-col items-center pt-8 pb-12 sm:pt-10 sm:pb-16 px-6 sm:px-10 md:px-14 lg:px-20 xl:px-28 overflow-hidden bg-[#0f2d4a] border-b-2 border-black">
