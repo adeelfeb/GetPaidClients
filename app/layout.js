@@ -1,4 +1,3 @@
-import { Poppins } from 'next/font/google'
 import Script from 'next/script'
 import ExternalTrackingScript from '../components/ExternalTrackingScript'
 import MetaPixel from '../components/MetaPixel'
@@ -6,17 +5,10 @@ import '../styles/globals.css'
 
 // Landing/DQ pages are statically generated at build time for fast TTFB on small droplets.
 // Stale HTML after deploys is still prevented via Cache-Control headers in next.config + middleware.
+// No webfont downloads — system UI stack only (faster on limited droplets).
 
 const GOOGLE_ADS_ID = 'AW-337880956'
 const META_PIXEL_ID = '527572000359726'
-
-const poppins = Poppins({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-poppins',
-  // Only the weights we actually use — loading 100–900 was a major payload hit.
-  weight: ['400', '500', '600', '700'],
-})
 
 export const metadata = {
   title: 'GetPaid Workshop | AI Software Reselling Business',
@@ -38,11 +30,8 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={poppins.variable} suppressHydrationWarning>
-      <body
-        className={`${poppins.className} antialiased bg-white text-slate-900`}
-        suppressHydrationWarning
-      >
+    <html lang="en" suppressHydrationWarning>
+      <body className="antialiased bg-white text-slate-900" suppressHydrationWarning>
         <noscript>
           <img
             height="1"

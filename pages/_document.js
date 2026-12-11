@@ -6,12 +6,6 @@ export default function Document() {
       <Head>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="apple-touch-icon" href="/favicon.svg" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
       </Head>
       <body>
         <noscript>
@@ -29,10 +23,3 @@ export default function Document() {
     </Html>
   )
 }
-
-// Ensure this file is only used by Pages Router
-// This prevents conflicts with App Router's layout.js
-
-
-
-
