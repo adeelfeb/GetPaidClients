@@ -63,11 +63,12 @@ export default function DqAdBudgetPage() {
       window.location.assign(RESUME_HREF)
       return
     }
+    // Only hard-fallback if soft navigation clearly stalled.
     window.setTimeout(() => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && redirectingRef.current) {
         window.location.assign(RESUME_HREF)
       }
-    }, 2500)
+    }, 4000)
   }
 
   return (

@@ -1,15 +1,20 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Footer from '../components/designndev/Footer'
-import RegisterWorkshopModal from '../components/RegisterWorkshopModal'
 import DqRedirectOverlay from '../components/DqRedirectOverlay'
 import { safeParseJsonResponse } from '../utils/safeJsonResponse'
 import { clearWorkshopDraft } from '../lib/workshopDraft'
+
+const RegisterWorkshopModal = dynamic(() => import('../components/RegisterWorkshopModal'), {
+  ssr: false,
+  loading: () => null,
+})
 
 const fadeUp = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } }
 const stagger = (delay = 0) => ({ ...fadeUp, transition: { duration: 0.5, delay } })

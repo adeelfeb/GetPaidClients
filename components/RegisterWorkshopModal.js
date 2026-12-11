@@ -215,24 +215,26 @@ export default function RegisterWorkshopModal({ isOpen, onClose, onSubmit, resum
 
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined') return undefined
-    try {
-      router.prefetch('/dq-adbudget')
-      router.prefetch('/dq-investment')
-    } catch {
-      /* ignore */
+    // Prefetch only the likely next destinations for the current step.
+    const targets = new Set()
+    if (step.id === 'adsBudget' || stepIndex >= 2) {
+      targets.add('/dq-investment')
+      targets.add('/dq-adbudget')
     }
-    const links = ['/dq-adbudget', '/dq-investment', WORKSHOP_HREF].map((href) => {
-      const link = document.createElement('link')
-      link.rel = 'prefetch'
-      link.href = href
-      link.as = 'document'
-      document.head.appendChild(link)
-      return link
+    if (step.id === 'upfrontInvestment' || stepIndex >= 5) {
+      targets.add('/dq-adbudget')
+      targets.add('/dq-investment')
+    }
+    if (stepIndex >= TOTAL_STEPS - 3) targets.add(WORKSHOP_HREF)
+    targets.forEach((href) => {
+      try {
+        router.prefetch(href)
+      } catch {
+        /* ignore */
+      }
     })
-    return () => {
-      links.forEach((link) => link.remove())
-    }
-  }, [isOpen, router])
+    return undefined
+  }, [isOpen, router, step.id, stepIndex])
 
   useEffect(() => {
     if (!isOpen || loadingState) return

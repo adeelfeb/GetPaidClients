@@ -1,27 +1,31 @@
 import { NextResponse } from 'next/server';
 
 /**
- * Middleware for Next.js
- * 
- * This file exists to ensure Next.js generates required manifest files
- * (middleware-manifest.json, routes-manifest.json) in dev mode.
- * 
- * You can add route protection or other middleware logic here if needed.
+ * Lightweight middleware:
+ * - Skip static assets / image optimizer / public files
+ * - Keep HTML responses uncacheable so nginx never serves stale chunk references after deploy
  */
 export function middleware(request) {
   const response = NextResponse.next();
-  // Prevent proxies (nginx) from caching HTML that references deleted build chunks.
-  // Stale cached HTML + new build = /_next/static/... 404s for some users after deploy.
-  if (!request.nextUrl.pathname.startsWith('/_next/static')) {
+  const pathname = request.nextUrl.pathname;
+
+  const isDocument =
+    !pathname.startsWith('/_next/') &&
+    !pathname.startsWith('/api/') &&
+    !pathname.includes('.');
+
+  if (isDocument) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
   }
+
   return response;
 }
 
-// Optional: Configure which routes the middleware runs on
-// If not specified, middleware runs on all routes
-// export const config = {
-//   matcher: ['/dashboard/:path*', '/api/:path*']
-// }
-
-
+export const config = {
+  matcher: [
+    /*
+     * Match page routes only — skip static files, images, and Next internals.
+     */
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)',
+  ],
+};

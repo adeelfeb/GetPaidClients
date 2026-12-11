@@ -54,16 +54,18 @@ const nextConfig = {
   // Enable experimental features for better performance
   experimental: {
     // Optimize package imports
-    optimizePackageImports: ['ag-grid-community', 'ag-grid-react'],
+    optimizePackageImports: ['ag-grid-community', 'ag-grid-react', 'framer-motion', 'lucide-react'],
   },
 
   // Next.js 16 uses Turbopack by default for `next dev` (faster).
   // Use `next dev --webpack` only if you need webpack in dev.
   turbopack: {},
 
-  // Optimize images (allow Unsplash for hero/backgrounds)
+  // Avoid on-the-fly sharp encoding on small droplets (major TTFB/CPU cost).
+  // Unsplash resizing is delegated to Unsplash CDN via imageLoader.js.
   images: {
-    formats: ['image/avif', 'image/webp'],
+    loader: 'custom',
+    loaderFile: './imageLoader.js',
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com', pathname: '/**' },
     ],
@@ -133,18 +135,14 @@ const nextConfig = {
   poweredByHeader: false, // Remove X-Powered-By header
   compress: true, // Enable gzip compression
 
-  // Prevent proxies/browsers from caching HTML that references deleted build chunks.
-  // Stale HTML + new build = /_next/static/... 404s for some users after a deploy.
-  // Static chunks under /_next/static are content-hashed, so they stay immutable.
+  // Static chunks are content-hashed and safe to cache long-term.
+  // HTML documents stay no-store via middleware (avoids stale chunk refs after deploy)
+  // without forcing every page to be server-rendered on each request.
   async headers() {
     return [
       {
         source: '/_next/static/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
-      },
-      {
-        source: '/:path*',
-        headers: [{ key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, max-age=0' }],
       },
     ];
   },

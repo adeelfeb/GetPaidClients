@@ -1,21 +1,21 @@
 import { Poppins } from 'next/font/google'
-
-// Force server-side rendering so HTML is never cached long-term by proxies (nginx).
-// Stale cached HTML referencing deleted build chunks caused intermittent nginx 404s.
-export const dynamic = 'force-dynamic'
 import Script from 'next/script'
 import ExternalTrackingScript from '../components/ExternalTrackingScript'
 import MetaPixel from '../components/MetaPixel'
 import '../styles/globals.css'
 
+// Landing/DQ pages are statically generated at build time for fast TTFB on small droplets.
+// Stale HTML after deploys is still prevented via Cache-Control headers in next.config + middleware.
+
 const GOOGLE_ADS_ID = 'AW-337880956'
 const META_PIXEL_ID = '527572000359726'
 
-const poppins = Poppins({ 
+const poppins = Poppins({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-poppins',
-  weight: ['100', '200', '300', '400', '500', '600', '700', '800', '900'],
+  // Only the weights we actually use — loading 100–900 was a major payload hit.
+  weight: ['400', '500', '600', '700'],
 })
 
 export const metadata = {
