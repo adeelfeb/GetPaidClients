@@ -8,10 +8,10 @@ const TOTAL_STEPS = 11
 
 const DQ_REDIRECTS = {
   adsBudget: {
-    'No i dont have the financials': '/dq-investment',
+    'No i dont have the financials': '/dq-adbudget',
   },
   upfrontInvestment: {
-    'No, I dont have the funds to invest in My Business.': '/dq-adbudget',
+    'No, I dont have the funds to invest in My Business.': '/dq-investment',
   },
 }
 
