@@ -42,6 +42,7 @@ const ctaCard =
 
 const RESUME_PENDING_KEY = 'gpc-workshop-resume-pending'
 const FB_LEAD_GUARD_KEY = 'gpc_fb_lead_1707671407083892'
+const UTM_STORAGE_KEY = 'gpc-workshop-utms'
 
 export default function Home() {
   const router = useRouter()
@@ -56,12 +57,19 @@ export default function Home() {
   }, [])
 
   const handleRegisterSubmit = useCallback(async (formData) => {
+    let utms = {}
+    try {
+      const stored = JSON.parse(window.sessionStorage.getItem(UTM_STORAGE_KEY) || '{}')
+      if (stored && typeof stored === 'object' && !Array.isArray(stored)) utms = stored
+    } catch {
+      /* ignore */
+    }
     const response = await fetch('/api/workshop', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(formData),
+      body: JSON.stringify({ ...formData, utms }),
     })
 
     const data = await safeParseJsonResponse(response)
@@ -83,6 +91,24 @@ export default function Home() {
     clearWorkshopDraft()
     setResumeFromDraft(false)
     setResumeLoading(false)
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const utms = {}
+      params.forEach((value, key) => {
+        const name = key.toLowerCase()
+        const trimmed = value.trim()
+        if (/^utm_[a-z0-9_]{1,40}$/.test(name) && trimmed) utms[name] = trimmed.slice(0, 200)
+      })
+      if (Object.keys(utms).length) {
+        window.sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(utms))
+      }
+    } catch {
+      /* ignore */
+    }
   }, [])
 
   useEffect(() => {

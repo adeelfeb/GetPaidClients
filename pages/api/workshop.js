@@ -7,10 +7,23 @@ import connectDB from '../../lib/db';
 import { env } from '../../lib/config';
 import WorkshopRegistration from '../../models/WorkshopRegistration';
 import NotificationRecipient from '../../models/NotificationRecipient';
+import { enqueueWorkshopCrmLead, normalizePhone } from '../../lib/crmWorkshop';
 
 const trimStr = (value, max = 500) => {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, max);
+};
+
+const sanitizeUtms = (raw) => {
+  const utms = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return utms;
+  for (const [key, value] of Object.entries(raw)) {
+    const name = key.toLowerCase();
+    if (!/^utm_[a-z0-9_]{1,40}$/.test(name)) continue;
+    const val = trimStr(value, 200);
+    if (val) utms[name] = val;
+  }
+  return utms;
 };
 
 /**
@@ -26,7 +39,7 @@ export default async function handler(req, res) {
     return jsonError(res, 405, `Method ${req.method} not allowed`);
   }
 
-  const { name, email, phone, website, openedAt, answers = {} } = req.body || {};
+  const { name, email, phone, website, openedAt, answers = {}, utms } = req.body || {};
   const nameStr = trimStr(name, 80);
   const emailStr = trimStr(email, 320).toLowerCase();
   const phoneStr = trimStr(phone, 20);
@@ -134,7 +147,7 @@ ${nameStr} | ${emailStr} | ${phoneStr} | ${submittedAt}`;
       </html>
     `;
 
-    await WorkshopRegistration.create({
+    const registration = await WorkshopRegistration.create({
       name: nameStr,
       email: emailStr,
       phone: phoneStr,
@@ -158,6 +171,23 @@ ${nameStr} | ${emailStr} | ${phoneStr} | ${submittedAt}`;
       },
       submittedAt,
     });
+
+    const crmPayload = {
+      name: nameStr,
+      email: emailStr,
+      phone: normalizePhone(phoneStr),
+      workshop_current_situation: situation,
+      workshop_hours_per_week: hoursPerWeek,
+      workshop_ads_budget: adsBudget,
+      workshop_current_revenue: currentRevenue,
+      workshop_desired_revenue: desiredRevenue,
+      workshop_upfront_investment: upfrontInvestment,
+      workshop_background: background,
+      workshop_interest_reason: interestReason,
+      lead_source: 'youtube_website',
+      ...sanitizeUtms(utms),
+    };
+    await enqueueWorkshopCrmLead(crmPayload, registration._id);
 
     // Respond immediately; send notification emails in the background.
     logger.info(`Workshop signup received: ${emailStr} (${phoneStr})`);
