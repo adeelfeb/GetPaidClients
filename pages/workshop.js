@@ -4,7 +4,7 @@ import Script from 'next/script'
 import Footer from '../components/designndev/Footer'
 import { sendOptInRetargetingConversion } from '../utils/tracking'
 
-const WORKSHOP_ENROLL_URL = 'https://calendly.com/yspmediafunnel/15min'
+const WORKSHOP_ENROLL_URL = '/book-call'
 const WORKSHOP_ENROLL_AFTER_SECONDS = 40 * 60
 const WORKSHOP_VIDEO_TITLE = '$ 97 SaaS Webianr'
 const WORKSHOP_VIMEO_SRC =
@@ -211,8 +211,6 @@ export default function WorkshopPage() {
                   <div className="pt-4 pb-1 flex justify-center">
                     <a
                       href={WORKSHOP_ENROLL_URL}
-                      target="_blank"
-                      rel="noreferrer"
                       data-video-title={WORKSHOP_VIDEO_TITLE}
                       aria-hidden={!showEnrollButton}
                       className={`group relative inline-flex items-center justify-center rounded-md px-10 py-5 text-base sm:text-lg font-bold text-black transition-all duration-700 ease-out ${
