@@ -180,18 +180,6 @@ export default function Home() {
               />
             </Link>
           </motion.div>
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.04 }}
-            className="mt-2 sm:mt-3 w-full px-1 sm:px-2 md:px-4 text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold text-white leading-[1.12] sm:leading-[1.1] tracking-normal text-center"
-          >
-            <span className="block">How to Start an AI Software</span>
-            <span className="block mt-1.5 sm:mt-2">Reselling Business From Scratch</span>
-            <span className="block mt-3 sm:mt-4 max-w-5xl xl:max-w-6xl mx-auto text-xl sm:text-2xl md:text-3xl lg:text-4xl font-medium leading-snug text-sky-100/95">
-              Using the same systems we use to land international clients and build recurring offers.
-            </span>
-          </motion.h1>
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
